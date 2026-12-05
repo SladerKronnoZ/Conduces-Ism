@@ -25,13 +25,15 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: 'npm'
 
       - name: Instalar dependencias
-        run: npm ci
+        run: rm -f package-lock.json && npm install --no-audit --no-fund
 
       - name: Compilar aplicación
         run: npm run build
+
+      - name: Configurar GitHub Pages
+        uses: actions/configure-pages@v5
 
       - name: Preparar artefacto de GitHub Pages
         uses: actions/upload-pages-artifact@v3
