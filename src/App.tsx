@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import {
   BookOpen,
   Clock,
+  Download,
   Eye,
   EyeOff,
   FilePlus2,
@@ -36,6 +37,7 @@ import {
   saveHistory,
 } from './utils/storage';
 import { normalizeText, processAssistantCommand } from './utils/nluParser';
+import { downloadDirectPrintLauncher } from './utils/kioskLauncher';
 import { ConducePreview } from './components/ConducePreview';
 import { AssistantPanel } from './components/AssistantPanel';
 import { CatalogModal } from './components/CatalogModal';
@@ -557,6 +559,19 @@ export const App: React.FC = () => {
           >
             <FilePlus2 size={15} />
             <span>Nuevo Conduce</span>
+          </button>
+
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => {
+              downloadDirectPrintLauncher();
+              showToast('Lanzador descargado. Ábrelo en la PC del almacén para imprimir directo sin cuadro.');
+            }}
+            title="Descargar acceso directo para Windows que imprime automáticamente sin cuadro de confirmación"
+          >
+            <Download size={15} />
+            <span>Impresión Directa</span>
           </button>
 
           <button
