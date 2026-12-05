@@ -1,0 +1,522 @@
+/* ==========================================================================
+   STRICT MONOCHROME (B&W) CONDUCE STYLESHEET
+   Optimized for Laser & Dot-Matrix Printers (High Contrast, Toner Saving)
+   - Background: #FFFFFF
+   - Text: #000000
+   - Max header tint: #F3F4F6
+   - Borders: crisp 1px solid #000000
+   - Zero gradients, zero shadows, zero accent colors inside .conduce-sheet
+   ========================================================================== */
+
+.conduce-sheet {
+  width: 100%;
+  max-width: 816px; /* US Letter ~8.5in at 96dpi */
+  min-height: 980px;
+  margin: 0 auto;
+  padding: 32px 36px 26px;
+  background-color: #ffffff;
+  color: #000000;
+  border: 1px solid #000000;
+  font-family: Arial, Helvetica, 'Liberation Sans', sans-serif;
+  font-size: 12px;
+  line-height: 1.35;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-sizing: border-box;
+}
+
+/* Header */
+.conduce-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid #000000;
+}
+
+.conduce-header-brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.ism-logo-lockup {
+  flex-shrink: 0;
+  line-height: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ism-logo-clickable {
+  background: transparent;
+  border: 1px dashed transparent;
+  padding: 2px;
+  cursor: pointer;
+}
+
+.ism-logo-clickable:hover {
+  border-color: #000000;
+  background-color: #f3f4f6;
+}
+
+.ism-custom-logo-img {
+  max-width: 126px;
+  max-height: 62px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+  /* Conversión automática a escala de grises / alto contraste para impresión B/N */
+  filter: grayscale(100%) contrast(1.45);
+}
+
+.conduce-header-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.conduce-doc-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  color: #000000;
+  line-height: 1.15;
+}
+
+.conduce-doc-subtitle {
+  margin: 0;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.9px;
+  color: #000000;
+}
+
+.conduce-number-box {
+  flex-shrink: 0;
+  border: 1.5px solid #000000;
+  background-color: #ffffff;
+  padding: 6px 12px;
+  min-width: 152px;
+  text-align: center;
+}
+
+.conduce-box-label {
+  display: block;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  color: #000000;
+  border-bottom: 1px solid #000000;
+  padding-bottom: 3px;
+  margin-bottom: 4px;
+}
+
+.conduce-number-input {
+  width: 100%;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  font-family: 'Courier New', Courier, monospace;
+}
+
+/* Editable inputs inside document (seamless print look) */
+.conduce-editable {
+  background: transparent;
+  color: #000000;
+  border: 1px solid transparent;
+  padding: 2px 4px;
+  font-family: inherit;
+  font-size: inherit;
+  outline: none;
+  box-sizing: border-box;
+  border-radius: 0;
+}
+
+.conduce-sheet:not(.is-print-preview) .conduce-editable:hover {
+  background-color: #f3f4f6;
+}
+
+.conduce-sheet:not(.is-print-preview) .conduce-editable:focus {
+  background-color: #f3f4f6;
+  border-color: #000000;
+}
+
+.conduce-editable::placeholder {
+  color: #777777;
+  font-weight: 400;
+}
+
+.conduce-sheet.is-print-preview .conduce-editable::placeholder {
+  color: transparent;
+}
+
+.conduce-uppercase {
+  text-transform: uppercase;
+}
+
+/* Metadata grid */
+.conduce-meta-grid {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  border-top: 1px solid #000000;
+  border-left: 1px solid #000000;
+}
+
+.conduce-meta-cell {
+  border-right: 1px solid #000000;
+  border-bottom: 1px solid #000000;
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background-color: #ffffff;
+}
+
+.conduce-meta-full {
+  grid-column: 1 / -1;
+}
+
+.conduce-meta-label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  color: #000000;
+  text-transform: uppercase;
+}
+
+.conduce-meta-input {
+  width: 100%;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 2px 2px;
+}
+
+.conduce-select {
+  cursor: pointer;
+}
+
+.conduce-sheet.is-print-preview .conduce-select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+}
+
+/* Materials Table */
+.conduce-table-section {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.conduce-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  border: 1px solid #000000;
+}
+
+.conduce-table th,
+.conduce-table td {
+  border: 1px solid #000000;
+  padding: 5px 6px;
+  color: #000000;
+  vertical-align: middle;
+}
+
+.conduce-table thead th {
+  background-color: #f3f4f6;
+  color: #000000;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  padding: 7px 6px;
+}
+
+.conduce-table tbody tr {
+  background-color: #ffffff;
+  height: 30px;
+}
+
+.conduce-filler-row td {
+  height: 28px;
+}
+
+.col-item {
+  width: 58px;
+}
+
+.col-desc {
+  width: auto;
+}
+
+.col-qty {
+  width: 96px;
+}
+
+.col-unit {
+  width: 132px;
+}
+
+.col-actions {
+  width: 34px;
+  text-align: center;
+  padding: 2px !important;
+}
+
+.cell-input {
+  width: 100%;
+  font-size: 12px;
+}
+
+.cell-center {
+  text-align: center;
+}
+
+.cell-right {
+  text-align: right;
+}
+
+.cell-bold {
+  font-weight: 700;
+}
+
+/* Hide number input spinners for crisp print */
+.conduce-table input[type='number']::-webkit-outer-spin-button,
+.conduce-table input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.conduce-table input[type='number'] {
+  -moz-appearance: textfield;
+}
+
+.conduce-totals-row td {
+  background-color: #f3f4f6;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 6px 8px;
+}
+
+.totals-label {
+  text-align: right;
+  letter-spacing: 0.4px;
+}
+
+.row-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  background: #ffffff;
+  color: #000000;
+  border: 1px solid #000000;
+  cursor: pointer;
+  padding: 0;
+}
+
+.row-delete-btn:hover {
+  background-color: #f3f4f6;
+}
+
+.conduce-table-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+  gap: 12px;
+}
+
+.manual-add-row-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  background-color: #ffffff;
+  color: #000000;
+  border: 1px dashed #000000;
+  cursor: pointer;
+}
+
+.manual-add-row-btn:hover {
+  background-color: #f3f4f6;
+}
+
+.inline-edit-hint {
+  font-size: 11px;
+  color: #555555;
+}
+
+/* Observations box */
+.conduce-notes-box {
+  border: 1px solid #000000;
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background-color: #ffffff;
+}
+
+.conduce-notes-input {
+  width: 100%;
+  font-size: 11.5px;
+}
+
+/* Signatures Footer */
+.conduce-signatures {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 64px;
+  margin-top: 28px;
+  padding: 8px 28px 0;
+}
+
+.signature-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.signature-space {
+  height: 44px;
+}
+
+.signature-line {
+  width: 100%;
+  border-top: 1.5px solid #000000;
+  margin-bottom: 5px;
+}
+
+.signature-role {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #000000;
+  line-height: 1.25;
+}
+
+.signature-name-input {
+  width: 100%;
+  text-align: center;
+  font-size: 10.5px;
+  margin-top: 2px;
+}
+
+.conduce-print-footer {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid #000000;
+  display: flex;
+  justify-content: space-between;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  color: #000000;
+}
+
+/* ==========================================================================
+   PRINT MEDIA RULES — ONLY CLEAN B&W CONDUCE PRINTS
+   ========================================================================== */
+@page {
+  size: letter portrait;
+  margin: 10mm;
+}
+
+@media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  html,
+  body,
+  #root {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .no-print,
+  .app-topbar,
+  .assistant-panel,
+  .modal-backdrop,
+  .toast-banner {
+    display: none !important;
+  }
+
+  .app-shell,
+  .app-workspace,
+  .preview-pane {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    height: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+
+  .conduce-sheet {
+    max-width: none !important;
+    width: 100% !important;
+    min-height: auto !important;
+    margin: 0 !important;
+    padding: 4mm 2mm !important;
+    border: none !important;
+    background: #ffffff !important;
+  }
+
+  .conduce-editable {
+    border: none !important;
+    background: transparent !important;
+    padding: 1px 2px !important;
+  }
+
+  .conduce-select {
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    -moz-appearance: none !important;
+    background-image: none !important;
+  }
+
+  .ism-logo-clickable {
+    border: none !important;
+    background: transparent !important;
+    padding: 0 !important;
+  }
+
+  .conduce-editable::placeholder {
+    color: transparent !important;
+  }
+
+  .conduce-table thead {
+    display: table-header-group;
+  }
+
+  .conduce-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .conduce-signatures {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
