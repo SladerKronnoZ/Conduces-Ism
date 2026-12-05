@@ -254,7 +254,7 @@ export const App: React.FC = () => {
       // Fallback in case the browser finishes synchronous window.print() without firing afterprint
       setTimeout(() => {
         commitAfterPrint();
-      }, 150);
+      }, 500);
     },
     [upsertHistory, commitAfterPrint]
   );
