@@ -247,6 +247,11 @@
 
 .conduce-filler-row td {
   height: 28px;
+  cursor: text;
+}
+
+.auto-row-index {
+  color: #777777 !important;
 }
 
 .col-item {

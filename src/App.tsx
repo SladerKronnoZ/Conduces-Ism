@@ -21,6 +21,8 @@ import {
 import {
   createBlankConduce,
   extractCorrelativeNumber,
+  formatConduceNumber,
+  getFormattedDate,
   getFormattedTime,
   loadCatalog,
   loadCorrelative,
@@ -84,6 +86,7 @@ export const App: React.FC = () => {
   const [toast, setToast] = useState<string | null>(null);
   const logoInputRef = useRef<HTMLInputElement | null>(null);
   const pendingPrintDocRef = useRef<ConduceDocument | null>(null);
+  const justAdvancedAfterPrintRef = useRef<string | null>(null);
   const catalogRef = useRef<MaterialCatalogItem[]>(catalog);
 
   useEffect(() => {
@@ -94,12 +97,13 @@ export const App: React.FC = () => {
     setToast(msg);
   }, []);
 
-  // Persist any new materials from the printed conduce into the local catalog ONLY after printing
-  const commitNewMaterialsAfterPrint = useCallback(() => {
+  // After printing: (1) persist new materials to local catalog, and (2) advance conduce number progressively
+  const commitAfterPrint = useCallback(() => {
     const printedDoc = pendingPrintDocRef.current;
     if (!printedDoc) return;
     pendingPrintDocRef.current = null;
 
+    // 1. Save any new custom materials to local catalog
     const existingCatalog = catalogRef.current;
     const existingNormNames = new Set(existingCatalog.map((c) => normalizeText(c.name)));
     const newEntries: MaterialCatalogItem[] = [];
@@ -125,18 +129,35 @@ export const App: React.FC = () => {
       catalogRef.current = updatedCatalog;
       setCatalog(updatedCatalog);
       saveCatalog(updatedCatalog);
+    }
+
+    // 2. Advance the conduce correlative progressively to the next number
+    const printedSeq = extractCorrelativeNumber(printedDoc.number) ?? loadCorrelative();
+    const nextSeq = Math.max(loadCorrelative(), printedSeq) + 1;
+    saveCorrelative(nextSeq);
+    const nextNumber = formatConduceNumber(nextSeq);
+    justAdvancedAfterPrintRef.current = nextNumber;
+
+    setDoc((prev) => ({
+      ...prev,
+      number: nextNumber,
+      date: getFormattedDate(),
+      time: getFormattedTime(),
+    }));
+
+    if (newEntries.length > 0) {
       showToast(
-        newEntries.length === 1
-          ? `Material nuevo guardado en la base de datos tras imprimir: ${newEntries[0].name}`
-          : `${newEntries.length} materiales nuevos guardados en la base de datos tras imprimir.`
+        `Impreso ${printedDoc.number} → siguiente: ${nextNumber}. ${newEntries.length} material(es) nuevo(s) guardado(s) en catálogo.`
       );
+    } else {
+      showToast(`Impreso ${printedDoc.number} → siguiente número listo: ${nextNumber}`);
     }
   }, [showToast]);
 
   useEffect(() => {
-    window.addEventListener('afterprint', commitNewMaterialsAfterPrint);
-    return () => window.removeEventListener('afterprint', commitNewMaterialsAfterPrint);
-  }, [commitNewMaterialsAfterPrint]);
+    window.addEventListener('afterprint', commitAfterPrint);
+    return () => window.removeEventListener('afterprint', commitAfterPrint);
+  }, [commitAfterPrint]);
 
   const handleTriggerLogoUpload = useCallback(() => {
     logoInputRef.current?.click();
@@ -223,18 +244,19 @@ export const App: React.FC = () => {
       if (numSeq && numSeq >= storedSeq) {
         saveCorrelative(numSeq);
       }
-      // Stage document so new materials are persisted to local catalog ONLY after print completes
+      // Stage document so catalog save + progressive number increment run ONLY after printing
       pendingPrintDocRef.current = {
         ...docToPrint,
         items: docToPrint.items.map((i) => ({ ...i })),
       };
+      justAdvancedAfterPrintRef.current = null;
       window.print();
       // Fallback in case the browser finishes synchronous window.print() without firing afterprint
       setTimeout(() => {
-        commitNewMaterialsAfterPrint();
+        commitAfterPrint();
       }, 150);
     },
-    [upsertHistory, commitNewMaterialsAfterPrint]
+    [upsertHistory, commitAfterPrint]
   );
 
   const handlePrint = useCallback(() => {
@@ -253,8 +275,20 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handlePrint]);
 
-  // Start new conduce keeping correlative incremented
+  // Start new conduce keeping correlative progressive without skipping a just-advanced number
   const handleNewConduce = useCallback(() => {
+    const alreadyAdvanced = justAdvancedAfterPrintRef.current === doc.number;
+    justAdvancedAfterPrintRef.current = null;
+
+    if (alreadyAdvanced) {
+      const seq = extractCorrelativeNumber(doc.number) ?? loadCorrelative();
+      saveCorrelative(seq);
+      const fresh = createBlankConduce(seq);
+      setDoc(fresh);
+      showToast(`Conduce limpio listo para usar: ${fresh.number}`);
+      return fresh;
+    }
+
     if (hasConduceContent(doc)) {
       upsertHistory(doc, false);
     }
@@ -301,6 +335,14 @@ export const App: React.FC = () => {
           unit: 'UNIDAD',
         },
       ],
+    }));
+  }, []);
+
+  const handleQuickCreateItem = useCallback((newItem: ConduceItem) => {
+    setDoc((prev) => ({
+      ...prev,
+      time: getFormattedTime(),
+      items: [...prev.items, newItem],
     }));
   }, []);
 
@@ -542,6 +584,7 @@ export const App: React.FC = () => {
             onUpdateField={handleUpdateField}
             onUpdateItem={handleUpdateItem}
             onAddEmptyItem={handleAddEmptyItem}
+            onQuickCreateItem={handleQuickCreateItem}
             onDeleteItem={handleDeleteItem}
           />
         </section>
