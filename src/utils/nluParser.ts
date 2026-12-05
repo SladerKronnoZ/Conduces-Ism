@@ -188,7 +188,9 @@ export function findCatalogMatch(
     }
   }
 
-  // 2. Token overlap scoring
+  // 2. Token overlap scoring — only standardize when EVERY significant word dictated
+  // by the user matches the catalog item (prevents overwriting new custom materials
+  // like "AFICHES DE NAVIDAD" or "SILLA EJECUTIVA" with an unrelated catalog item)
   const qTokens = significantTokens(normQuery);
   if (qTokens.length === 0) return null;
   const qStems = qTokens.map(singularizeToken);
@@ -202,35 +204,47 @@ export function findCatalogMatch(
       const cNorm = normalizeText(cand);
       if (!cNorm) continue;
 
-      // Exact stem equality for single-word alias
       const cTokens = significantTokens(cNorm);
       if (cTokens.length === 0) continue;
       const cStems = cTokens.map(singularizeToken);
 
       let matchedQueryTokens = 0;
       for (const qs of qStems) {
-        if (cStems.some((cs) => cs === qs || (qs.length >= 4 && cs.startsWith(qs)) || (cs.length >= 4 && qs.startsWith(cs)))) {
+        if (
+          cStems.some(
+            (cs) =>
+              cs === qs ||
+              (qs.length >= 4 && cs.startsWith(qs)) ||
+              (cs.length >= 4 && qs.startsWith(cs))
+          )
+        ) {
           matchedQueryTokens++;
         }
       }
 
+      // If the user included extra specific words not present in this candidate,
+      // treat it as a distinct/new material rather than forcing a catalog match
+      if (matchedQueryTokens < qStems.length) continue;
+
       let matchedCandTokens = 0;
       for (const cs of cStems) {
-        if (qStems.some((qs) => cs === qs || (qs.length >= 4 && cs.startsWith(qs)) || (cs.length >= 4 && qs.startsWith(cs)))) {
+        if (
+          qStems.some(
+            (qs) =>
+              cs === qs ||
+              (qs.length >= 4 && cs.startsWith(qs)) ||
+              (cs.length >= 4 && qs.startsWith(cs))
+          )
+        ) {
           matchedCandTokens++;
         }
       }
 
-      if (matchedQueryTokens === 0) continue;
-
-      const precision = matchedQueryTokens / qStems.length;
       const recall = matchedCandTokens / cStems.length;
-      // Favor matching all query words strongly
-      let score = precision * 0.65 + recall * 0.35;
+      let score = 0.65 + recall * 0.35;
 
-      // Boost exact substring containment
-      if (normalizeText(item.name).includes(normQuery) || normQuery.includes(cNorm)) {
-        score += 0.15;
+      if (normalizeText(item.name).includes(normQuery)) {
+        score += 0.1;
       }
 
       if (score > bestScore) {
@@ -240,7 +254,7 @@ export function findCatalogMatch(
     }
   }
 
-  return bestScore >= 0.6 ? bestItem : null;
+  return bestScore >= 0.72 ? bestItem : null;
 }
 
 function findExistingItemIndex(
@@ -296,28 +310,36 @@ function cleanMaterialName(raw: string): string {
 
 function parseSingleItemSegment(
   segment: string,
-  catalog: MaterialCatalogItem[]
+  catalog: MaterialCatalogItem[],
+  allowImplicitQty = false
 ): { quantity: number; unit: string; description: string; code: string; matchedCatalog: boolean } | null {
   let text = segment.trim();
   if (!text) return null;
 
-  // Strip leading action verbs
-  text = text.replace(
-    /^(?:y\s+|e\s+|también\s+|tambien\s+|adem[aá]s\s+)?(?:agrega|agregar|agregame|agr[eé]game|a[nñ]ade|a[nñ]adir|pon|poner|ponme|incluye|incluir|mete|meter|suma|sumar|carga|cargar|lleva|llevar|con)\s+/i,
-    ''
-  ).trim();
+  // Detect and strip leading action verbs (e.g., "agrega ...", "añade ...", "pon ...")
+  const leadingVerbRegex =
+    /^(?:y\s+|e\s+|tambi[eé]n\s+|adem[aá]s\s+)?(?:agrega|agregar|agr[eé]game|agregame|a[nñ]ade|a[nñ]adir|a[nñ][aá]deme|pon|poner|ponme|incluye|incluir|mete|meter|suma|sumar|carga|cargar|lleva|llevar|con)\s+/i;
+  const hadAddVerb = leadingVerbRegex.test(text);
+  text = text.replace(leadingVerbRegex, '').trim();
+
+  // Handle "un <material>" at the start of a segment
+  text = text.replace(/^un\s+(?!(?:conduce|nuevo|destino|sucursal)\b)/i, '1 ');
 
   // Strip "más" at end ("5 afiches más")
   text = text.replace(/\s+m[aá]s$/i, '').trim();
 
-  // Pattern: <qty> [unit] [de] <material>
+  // Pattern: <qty> [unit] [de] <material> OR (when an add verb was used) <material> with default qty = 1
+  let quantity = 1;
+  let rest = text;
   const qtyMatch = text.match(/^(\d+(?:[.,]\d+)?)\s+(.+)$/);
-  if (!qtyMatch) return null;
 
-  const quantity = parseFloat(qtyMatch[1].replace(',', '.'));
-  if (Number.isNaN(quantity) || quantity <= 0) return null;
-
-  let rest = qtyMatch[2].trim();
+  if (qtyMatch) {
+    quantity = parseFloat(qtyMatch[1].replace(',', '.'));
+    if (Number.isNaN(quantity) || quantity <= 0) return null;
+    rest = qtyMatch[2].trim();
+  } else if (!hadAddVerb && !allowImplicitQty) {
+    return null;
+  }
 
   // Check if first word is a unit
   let explicitUnit: string | null = null;
@@ -336,7 +358,7 @@ function parseSingleItemSegment(
 
   // Ignore false captures that look like metadata clauses
   const normCleaned = normalizeText(cleanedName);
-  if (/^(?:imprimir|imprime|conduce|destino|retira|sucursal)$/.test(normCleaned)) {
+  if (/^(?:imprimir|imprime|conduce|destino|retira|sucursal|condicion|entrega|donacion)$/.test(normCleaned)) {
     return null;
   }
 
@@ -759,19 +781,33 @@ export function processAssistantCommand(
     }
   }
 
-  // 13. Parse ADD items (one or multiple items in the remaining text)
+  // 13. Parse ADD items (one or multiple items in the remaining text — never limited to catalog)
   if (parseText) {
-    // Split segments carefully on commas, semicolons, newlines, "+", or " y " / " e " when followed by a number or add verb
+    const startsWithAddVerb =
+      /^(?:agrega|agregar|agr[eé]game|agregame|a[nñ]ade|a[nñ]adir|a[nñ][aá]deme|pon|poner|ponme|incluye|incluir|mete|meter|suma|sumar|carga|cargar|lleva|llevar)\b/i.test(
+        parseText
+      );
+
+    // Split segments carefully on commas, semicolons, newlines, "+", or " y " / " e "
+    const splitRegex = startsWithAddVerb
+      ? /(?:[,;\n+]+|\s+(?:y|e)\s+)/i
+      : /(?:[,;\n+]+|\s+(?:y|e)\s+(?=(?:agrega|a[nñ]ade|pon|incluye|mete|un\s|\d)))/i;
+
     const segments = parseText
-      .split(/(?:[,;\n+]+|\s+(?:y|e)\s+(?=(?:agrega|a[nñ]ade|pon|incluye|mete|\d)))/i)
+      .split(splitRegex)
       .map((s) => s.trim())
       .filter(Boolean);
 
     const addedDescriptions: string[] = [];
+    let hasNewCustomItems = false;
 
     for (const seg of segments) {
-      const parsed = parseSingleItemSegment(seg, catalog);
+      const parsed = parseSingleItemSegment(seg, catalog, startsWithAddVerb);
       if (!parsed) continue;
+
+      if (!parsed.matchedCatalog) {
+        hasNewCustomItems = true;
+      }
 
       // Check if an identical item already exists — if so, sum quantities smoothly
       const existingIdx = doc.items.findIndex(
@@ -783,7 +819,9 @@ export function processAssistantCommand(
       if (existingIdx !== -1) {
         doc.items[existingIdx].quantity += parsed.quantity;
         const updated = doc.items[existingIdx];
-        addedDescriptions.push(`+${parsed.quantity} ${updated.description} (total: ${updated.quantity} ${updated.unit})`);
+        addedDescriptions.push(
+          `+${parsed.quantity} ${updated.description} (total: ${updated.quantity} ${updated.unit})`
+        );
         badges.push(`+${parsed.quantity} ${updated.description}`);
       } else {
         doc.items.push({
@@ -794,13 +832,22 @@ export function processAssistantCommand(
           unit: parsed.unit,
         });
         addedDescriptions.push(`${parsed.quantity} ${parsed.unit} de **${parsed.description}**`);
-        badges.push(`${parsed.quantity} ${parsed.description}`);
+        badges.push(
+          parsed.matchedCatalog
+            ? `${parsed.quantity} ${parsed.description}`
+            : `Nuevo: ${parsed.quantity} ${parsed.description}`
+        );
       }
       didMutate = true;
     }
 
     if (addedDescriptions.length > 0) {
       summaryParts.push(`agregué ${addedDescriptions.join(' y ')}`);
+      if (hasNewCustomItems) {
+        summaryParts.push(
+          'los materiales nuevos se guardarán automáticamente en tu catálogo local cuando imprimas el conduce'
+        );
+      }
     }
   }
 

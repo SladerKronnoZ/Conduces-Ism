@@ -33,7 +33,7 @@ import {
   saveCustomLogo,
   saveHistory,
 } from './utils/storage';
-import { processAssistantCommand } from './utils/nluParser';
+import { normalizeText, processAssistantCommand } from './utils/nluParser';
 import { ConducePreview } from './components/ConducePreview';
 import { AssistantPanel } from './components/AssistantPanel';
 import { CatalogModal } from './components/CatalogModal';
@@ -83,10 +83,60 @@ export const App: React.FC = () => {
   const [printPreviewMode, setPrintPreviewMode] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const logoInputRef = useRef<HTMLInputElement | null>(null);
+  const pendingPrintDocRef = useRef<ConduceDocument | null>(null);
+  const catalogRef = useRef<MaterialCatalogItem[]>(catalog);
+
+  useEffect(() => {
+    catalogRef.current = catalog;
+  }, [catalog]);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
   }, []);
+
+  // Persist any new materials from the printed conduce into the local catalog ONLY after printing
+  const commitNewMaterialsAfterPrint = useCallback(() => {
+    const printedDoc = pendingPrintDocRef.current;
+    if (!printedDoc) return;
+    pendingPrintDocRef.current = null;
+
+    const existingCatalog = catalogRef.current;
+    const existingNormNames = new Set(existingCatalog.map((c) => normalizeText(c.name)));
+    const newEntries: MaterialCatalogItem[] = [];
+
+    for (const item of printedDoc.items) {
+      const cleanName = item.description.trim().toUpperCase();
+      if (!cleanName) continue;
+      const normName = normalizeText(cleanName);
+      if (!normName || existingNormNames.has(normName)) continue;
+
+      existingNormNames.add(normName);
+      newEntries.push({
+        id: `cat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        code: item.code.trim().toUpperCase(),
+        name: cleanName,
+        defaultUnit: (item.unit || 'UNIDAD').trim().toUpperCase(),
+        aliases: [normName],
+      });
+    }
+
+    if (newEntries.length > 0) {
+      const updatedCatalog = [...newEntries, ...existingCatalog];
+      catalogRef.current = updatedCatalog;
+      setCatalog(updatedCatalog);
+      saveCatalog(updatedCatalog);
+      showToast(
+        newEntries.length === 1
+          ? `Material nuevo guardado en la base de datos tras imprimir: ${newEntries[0].name}`
+          : `${newEntries.length} materiales nuevos guardados en la base de datos tras imprimir.`
+      );
+    }
+  }, [showToast]);
+
+  useEffect(() => {
+    window.addEventListener('afterprint', commitNewMaterialsAfterPrint);
+    return () => window.removeEventListener('afterprint', commitNewMaterialsAfterPrint);
+  }, [commitNewMaterialsAfterPrint]);
 
   const handleTriggerLogoUpload = useCallback(() => {
     logoInputRef.current?.click();
@@ -164,16 +214,32 @@ export const App: React.FC = () => {
   }, []);
 
   // Print handler (native OS print dialog via window.print(), synchronous to preserve user gesture)
+  const triggerSystemPrint = useCallback(
+    (docToPrint: ConduceDocument) => {
+      upsertHistory(docToPrint, true);
+      // Sync correlative if user manually bumped number
+      const numSeq = extractCorrelativeNumber(docToPrint.number);
+      const storedSeq = loadCorrelative();
+      if (numSeq && numSeq >= storedSeq) {
+        saveCorrelative(numSeq);
+      }
+      // Stage document so new materials are persisted to local catalog ONLY after print completes
+      pendingPrintDocRef.current = {
+        ...docToPrint,
+        items: docToPrint.items.map((i) => ({ ...i })),
+      };
+      window.print();
+      // Fallback in case the browser finishes synchronous window.print() without firing afterprint
+      setTimeout(() => {
+        commitNewMaterialsAfterPrint();
+      }, 150);
+    },
+    [upsertHistory, commitNewMaterialsAfterPrint]
+  );
+
   const handlePrint = useCallback(() => {
-    upsertHistory(doc, true);
-    // Sync correlative if user manually bumped number
-    const numSeq = extractCorrelativeNumber(doc.number);
-    const storedSeq = loadCorrelative();
-    if (numSeq && numSeq >= storedSeq) {
-      saveCorrelative(numSeq);
-    }
-    window.print();
-  }, [doc, upsertHistory]);
+    triggerSystemPrint(doc);
+  }, [doc, triggerSystemPrint]);
 
   // Ctrl+P / Cmd+P shortcut
   useEffect(() => {
@@ -322,8 +388,7 @@ export const App: React.FC = () => {
           }
           setMessages((prev) => [...prev, userMsg, botMsg]);
         });
-        upsertHistory(result.updatedDoc, true);
-        window.print();
+        triggerSystemPrint(result.updatedDoc);
         return;
       }
 
@@ -333,7 +398,7 @@ export const App: React.FC = () => {
 
       setMessages((prev) => [...prev, userMsg, botMsg]);
     },
-    [doc, catalog, handleNewConduce, upsertHistory]
+    [doc, catalog, handleNewConduce, triggerSystemPrint]
   );
 
   const handleLoadFromHistory = useCallback(
